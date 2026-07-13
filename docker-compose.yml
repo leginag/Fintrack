@@ -1,0 +1,21 @@
+services:
+  fintrack:
+    image: ghcr.io/leginag/fintrack:latest
+    container_name: fintrack
+    ports:
+      - "8090:8000"
+    volumes:
+      - /volume2/docker/fintrack/data:/data
+    environment:
+      - TZ=Europe/Berlin
+      # File ownership on the NAS volume. Find yours via SSH: id <your-user>
+      - PUID=1026
+      - PGID=100
+      # Shared family password. Remove (or leave empty) to disable the login.
+      - FINTRACK_PASSWORD=change-me
+    # If the NAS has DNS trouble resolving external hosts (price updates fail
+    # with name-resolution errors in Settings -> Data refresh), uncomment:
+    # dns:
+    #   - 1.1.1.1
+    #   - 9.9.9.9
+    restart: unless-stopped
