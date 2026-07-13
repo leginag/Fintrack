@@ -3,7 +3,7 @@ services:
     image: ghcr.io/leginag/fintrack:latest
     container_name: fintrack
     ports:
-      - "8090:8000"
+      - "7117:8000"
     volumes:
       - /volume2/docker/fintrack/data:/data
     environment:

@@ -47,11 +47,11 @@ Prerequisites: Container Manager (DSM 7.2+) or Docker package installed.
      ownership on `/data` at startup and then drops root),
    - `FINTRACK_PASSWORD` to your family password (or remove the line for no
      login — fine if the NAS is LAN-only),
-   - the port if `8090` is taken.
+   - the port if `7117` is taken.
 
 4. **Deploy.** The image `ghcr.io/leginag/fintrack:latest` is pulled once from
    GitHub Container Registry; everything is baked into the image, so the
-   container downloads nothing at startup. Open `http://<nas-ip>:8090`.
+   container downloads nothing at startup. Open `http://<nas-ip>:7117`.
 
 5. **First data** — go to *Settings*, add your tickers (e.g. `WEBN.DE`,
    `SPYI.DE`), then open an ETF and add your purchase lots. Prices, full price
