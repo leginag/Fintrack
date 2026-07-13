@@ -70,6 +70,17 @@ hosts) for price updates — that is its only outbound traffic. If the *Data
 refresh* table in Settings shows name-resolution errors, give the container
 explicit DNS servers by uncommenting the `dns:` block in the compose file.
 
+### If price history is incomplete
+
+The full history is downloaded automatically when an ETF is added and retried
+daily until it succeeds. If Yahoo keeps refusing (or you want data from
+another source), import it manually: on the ETF's page press **Import CSV**
+under the price chart. It accepts the Yahoo Finance "Historical Data"
+download (finance.yahoo.com → your ticker → *Historical Data* → *Download*)
+as well as German exports (ariva.de, boerse-frankfurt.de — semicolons,
+`03.06.2024` dates and decimal commas are handled). Only the date and close
+columns are used; re-importing overlapping dates is safe.
+
 ### Geographic distribution data
 
 Yahoo provides prices, top holdings and sectors, but usually **no geographic

@@ -12,14 +12,34 @@ export function EtfDetail({ id }) {
   const [range, setRange] = useState('1y');
   const [editing, setEditing] = useState(null); // null | {id?, ...fields}
   const [error, setError] = useState('');
+  const [importMsg, setImportMsg] = useState(null); // {ok, text}
 
   const load = () => {
     api.get('api/portfolio/summary').then(setSummary).catch((e) => setError(e.message));
   };
-  useEffect(load, [id]);
-  useEffect(() => {
+  const loadHistory = () => {
     api.get(`api/etfs/${id}/history?range=${range}`).then(setHistory).catch(() => setHistory([]));
-  }, [id, range]);
+  };
+  useEffect(load, [id]);
+  useEffect(loadHistory, [id, range]);
+
+  const importCsv = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file
+    if (!file) return;
+    setImportMsg(null);
+    try {
+      const text = await file.text();
+      const res = await api.post(`api/etfs/${id}/history/import`, { csv: text });
+      setImportMsg({
+        ok: true,
+        text: `Imported ${res.imported} days (${res.from} to ${res.to}).`,
+      });
+      loadHistory();
+    } catch (err) {
+      setImportMsg({ ok: false, text: err.message });
+    }
+  };
   useEffect(() => {
     api.get(`api/etfs/${id}/holdings`).then(setHoldings).catch(() => setHoldings(null));
   }, [id]);
@@ -73,12 +93,12 @@ export function EtfDetail({ id }) {
         )}
       </div>
 
-      {history.length > 1 && (
-        <div class="card">
-          <div class="row-head">
-            <h2>Price history</h2>
-            <RangeToggle value={range} onChange={setRange} />
-          </div>
+      <div class="card">
+        <div class="row-head">
+          <h2>Price history</h2>
+          <RangeToggle value={range} onChange={setRange} />
+        </div>
+        {history.length > 1 ? (
           <ChartCanvas
             deps={[history]}
             tall
@@ -99,8 +119,26 @@ export function EtfDetail({ id }) {
               )
             }
           />
+        ) : (
+          <div class="empty">No history for this range yet.</div>
+        )}
+        <div class="row-head" style="margin-top:10px">
+          <span class="subtle">
+            Missing history? Import the CSV from Yahoo's "Historical Data" download
+            (also works with ariva.de / boerse-frankfurt exports).
+          </span>
+          <label class="btn" style="cursor:pointer">
+            Import CSV
+            <input
+              type="file"
+              accept=".csv,text/csv,text/plain"
+              style="display:none"
+              onChange={importCsv}
+            />
+          </label>
         </div>
-      )}
+        {importMsg && <p class={importMsg.ok ? 'ok' : 'error'}>{importMsg.text}</p>}
+      </div>
 
       <div class="card">
         <div class="row-head">

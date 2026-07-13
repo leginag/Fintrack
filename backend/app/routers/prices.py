@@ -1,8 +1,9 @@
 """Quotes, history, portfolio value, allocation, geo, overlap, compare."""
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from .. import db
-from ..services import analytics, history, yf_client
+from ..services import analytics, history, history_import, yf_client
 
 router = APIRouter()
 
@@ -66,6 +67,23 @@ def etf_history(etf_id: int, range: str = Query("1y")):
         if quote_date and (not out or quote_date > out[-1]["date"]):
             out.append({"date": quote_date, "close": quote["price"]})
     return out
+
+
+class HistoryImportIn(BaseModel):
+    csv: str = Field(min_length=1, max_length=5_000_000)
+
+
+@router.post("/etfs/{etf_id}/history/import")
+def import_etf_history(etf_id: int, body: HistoryImportIn):
+    """Upload a CSV of daily closes (e.g. the Yahoo 'Historical Data' download)
+    to fill history that automatic backfill could not fetch."""
+    with db.get_db() as conn:
+        if not conn.execute("SELECT 1 FROM etfs WHERE id=?", (etf_id,)).fetchone():
+            raise HTTPException(404, "ETF not found")
+    try:
+        return history_import.import_history(etf_id, body.csv)
+    except history_import.CsvParseError as exc:
+        raise HTTPException(422, str(exc))
 
 
 @router.get("/compare")
