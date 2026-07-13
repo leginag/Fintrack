@@ -19,6 +19,12 @@ if [ "$(id -u)" = "0" ]; then
     if [ ! -e /data/overrides/holdings.example.json ]; then
         cp /app/holdings.example.json /data/overrides/holdings.example.json || true
     fi
+    # Seed a live overrides file too (starter geographic weights for WEBN/SPYI)
+    # so geographic charts work out of the box. Users edit this file directly;
+    # an existing file is never touched.
+    if [ ! -e /data/overrides/holdings.json ]; then
+        cp /app/holdings.example.json /data/overrides/holdings.json || true
+    fi
     chown -R "$PUID:$PGID" /data
 
     exec gosu fintrack "$@"

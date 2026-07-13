@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, fmtPct } from '../api.js';
 import { ChartCanvas, RangeToggle } from '../components.jsx';
-import { makeLineChart, lineDataset, shortDateLabels } from '../charts.js';
+import { makeLineChart, lineDataset, dateLabels } from '../charts.js';
 
 export function Compare() {
   const [etfs, setEtfs] = useState([]);
@@ -87,7 +87,7 @@ export function Compare() {
               makeLineChart(
                 canvas,
                 tokens,
-                shortDateLabels(labels),
+                dateLabels(labels),
                 [
                   lineDataset(tokens, {
                     label: data.base.ticker,

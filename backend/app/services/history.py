@@ -19,9 +19,13 @@ def _upsert_closes(etf_id: int, closes: list[tuple[str, float]]) -> int:
 
 
 def backfill(etf_id: int, ticker: str) -> int:
-    """One-time full history backfill (errors propagate to caller)."""
+    """Full history backfill; marks the ETF so it is not repeated once it
+    succeeds (errors propagate to caller and the daily job retries)."""
     closes = yf_client.fetch_history(ticker, period="max")
-    return _upsert_closes(etf_id, closes)
+    count = _upsert_closes(etf_id, closes)
+    with db.get_db() as conn:
+        conn.execute("UPDATE etfs SET history_backfilled=1 WHERE id=?", (etf_id,))
+    return count
 
 
 def refresh_history() -> dict:
@@ -35,13 +39,15 @@ def refresh_history() -> dict:
         for etf in etfs:
             try:
                 with db.get_db() as conn:
-                    have_any = conn.execute(
-                        "SELECT 1 FROM price_history WHERE etf_id=? LIMIT 1", (etf["id"],)
-                    ).fetchone()
-                if have_any:
+                    done = conn.execute(
+                        "SELECT history_backfilled FROM etfs WHERE id=?", (etf["id"],)
+                    ).fetchone()["history_backfilled"]
+                if done:
                     closes = yf_client.fetch_history(etf["ticker"], period="5d")
                     _upsert_closes(etf["id"], closes)
                 else:
+                    # Initial full backfill failed earlier (or never ran) — retry
+                    # until it succeeds so charts get their complete history.
                     backfill(etf["id"], etf["ticker"])
             except yf_client.YFError as exc:
                 logger.warning("history fetch failed for %s: %s", etf["ticker"], exc)

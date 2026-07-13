@@ -65,7 +65,7 @@ export function Delta({ value, pct }) {
   );
 }
 
-export function RangeToggle({ value, onChange, ranges = ['1m', '6m', '1y', 'max'] }) {
+export function RangeToggle({ value, onChange, ranges = ['1w', '1m', '6m', '1y', 'max'] }) {
   return (
     <span class="range-toggle" role="group" aria-label="Time range">
       {ranges.map((r) => (

@@ -104,20 +104,18 @@ export function lineDataset(tokens, { label, data, color, area = false, dashed =
   };
 }
 
-export function shortDateLabels(dates) {
-  return dates.map((d) => {
-    const dt = new Date(d + 'T00:00:00');
-    return dt.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' });
-  });
-}
-
-// Deduplicate consecutive identical tick labels (e.g. many points per month).
-export function dateTickCallback(labels) {
-  return function (value, index) {
-    const label = labels[index];
-    if (index > 0 && labels[index - 1] === label) return '';
-    return label;
-  };
+/** Axis labels whose granularity adapts to the plotted span: days for short
+    ranges, month+year for medium, year only for multi-year. */
+export function dateLabels(dates) {
+  if (!dates.length) return [];
+  const spanDays =
+    (new Date(dates[dates.length - 1] + 'T00:00:00') - new Date(dates[0] + 'T00:00:00')) /
+    86400000;
+  let opts;
+  if (spanDays <= 90) opts = { day: 'numeric', month: 'short' };
+  else if (spanDays <= 700) opts = { month: 'short', year: '2-digit' };
+  else opts = { year: 'numeric' };
+  return dates.map((d) => new Date(d + 'T00:00:00').toLocaleDateString('de-DE', opts));
 }
 
 export function makeLineChart(canvas, tokens, labels, datasets, { legend = false, yFmt } = {}) {

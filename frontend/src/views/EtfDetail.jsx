@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, fmtEur, fmtPrice, fmtDate } from '../api.js';
 import { ChartCanvas, Delta, RangeToggle, WeightBars, AsOfBadge, StatTile } from '../components.jsx';
-import { makeLineChart, lineDataset, shortDateLabels } from '../charts.js';
+import { makeLineChart, lineDataset, dateLabels } from '../charts.js';
 
 const EMPTY_LOT = { shares: '', purchase_price: '', purchase_date: '', note: '' };
 
@@ -86,7 +86,7 @@ export function EtfDetail({ id }) {
               makeLineChart(
                 canvas,
                 tokens,
-                shortDateLabels(history.map((p) => p.date)),
+                dateLabels(history.map((p) => p.date)),
                 [
                   lineDataset(tokens, {
                     label: etf.ticker,

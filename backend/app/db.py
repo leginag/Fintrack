@@ -17,6 +17,16 @@ def init_db() -> None:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     with connect() as conn:
         conn.executescript(SCHEMA_PATH.read_text())
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Additive migrations for databases created by older versions."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(etfs)")}
+    if "history_backfilled" not in cols:
+        conn.execute(
+            "ALTER TABLE etfs ADD COLUMN history_backfilled INTEGER NOT NULL DEFAULT 0"
+        )
 
 
 def connect() -> sqlite3.Connection:

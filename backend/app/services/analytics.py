@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from .. import db
 
-RANGE_DAYS = {"1m": 31, "6m": 183, "1y": 366}
+RANGE_DAYS = {"1w": 8, "1m": 31, "6m": 183, "1y": 366}
 
 
 def range_cutoff(range_key: str) -> str | None:
@@ -35,6 +35,7 @@ def portfolio_summary() -> dict:
     out_etfs = []
     total_cost = total_value = 0.0
     total_day_change = 0.0
+    total_prev_value = 0.0
     any_price = False
     for etf in etfs:
         price = etf["price"]
@@ -66,6 +67,7 @@ def portfolio_summary() -> dict:
         if price is not None and etf["prev_close"]:
             day_change = (price - etf["prev_close"]) / etf["prev_close"] * 100
             total_day_change += shares * (price - etf["prev_close"])
+            total_prev_value += shares * etf["prev_close"]
         if price is not None:
             any_price = True
         total_cost += cost
@@ -98,6 +100,9 @@ def portfolio_summary() -> dict:
             if any_price and total_cost
             else None,
             "day_change": round(total_day_change, 2) if any_price else None,
+            "day_change_pct": round(total_day_change / total_prev_value * 100, 2)
+            if any_price and total_prev_value
+            else None,
         },
     }
 
@@ -159,7 +164,32 @@ def portfolio_value_series(range_key: str = "max") -> list[dict]:
                 value += shares * closes[idx]
             cost += lot_cost
         series.append({"date": d, "value": round(value, 2), "cost": round(cost, 2)})
+
+    _append_live_point(series)
     return series
+
+
+def _append_live_point(series: list[dict]) -> None:
+    """Extend the series with the current cached quotes when they are fresher
+    than the last daily close, so "today" is always on the chart."""
+    if not series:
+        return
+    with db.get_db() as conn:
+        quotes = db.rows_to_dicts(
+            conn.execute(
+                """SELECT q.market_time, q.fetched_at FROM quotes q
+                   JOIN etfs e ON e.id = q.etf_id WHERE e.active=1"""
+            )
+        )
+    if not quotes:
+        return
+    quote_date = max((q["market_time"] or q["fetched_at"] or "")[:10] for q in quotes)
+    if not quote_date or quote_date <= series[-1]["date"]:
+        return
+    total = portfolio_summary()["total"]
+    if total["value"] is None:
+        return
+    series.append({"date": quote_date, "value": total["value"], "cost": total["cost"]})
 
 
 def allocation() -> list[dict]:

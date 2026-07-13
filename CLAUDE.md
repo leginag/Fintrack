@@ -62,6 +62,13 @@ benchmark ticker in `/api/compare`.
 *reconstructed* on demand from `price_history` × cumulative shares by
 `purchase_date` (forward-filling closes), so history is retroactively correct
 when lots are added later. `portfolio_snapshots` is only a convenience cache.
+Value/history series get the latest cached quote appended as a live "today"
+point when it is fresher than the last daily close.
+
+**History backfill** is tracked per ETF (`etfs.history_backfilled`); the daily
+history job retries the full `period="max"` backfill until it succeeds and
+only then switches to incremental 5-day updates. Never assume history is
+complete just because rows exist.
 
 **Holdings/geo data:** Yahoo rarely has geographic weights for UCITS ETFs.
 `services/fundsdata.py` merges yfinance data with a hand-editable override

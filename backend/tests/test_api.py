@@ -192,6 +192,90 @@ def test_refresh_and_status(client, fake_yf):
     assert jobs.get("snapshot") == "ok"
 
 
+def test_history_backfill_retries_after_failure(client, fake_yf, monkeypatch):
+    from app import db
+    from app.services import yf_client
+
+    etf = _add_etf(client)
+    # Simulate a failed initial backfill: wipe history and clear the flag.
+    with db.get_db() as conn:
+        conn.execute("DELETE FROM price_history WHERE etf_id=?", (etf["id"],))
+        conn.execute("UPDATE etfs SET history_backfilled=0 WHERE id=?", (etf["id"],))
+
+    calls = []
+    orig = yf_client.fetch_history
+
+    def spy(symbol, period="5d"):
+        calls.append(period)
+        return orig(symbol, period)
+
+    monkeypatch.setattr(yf_client, "fetch_history", spy)
+    client.post("/api/admin/refresh", json={"what": "history"})
+    assert calls == ["max"]  # full backfill retried, not a 5d increment
+
+    hist = client.get(f"/api/etfs/{etf['id']}/history?range=max").json()
+    assert len(hist) >= 5
+
+    # Next run is incremental.
+    calls.clear()
+    client.post("/api/admin/refresh", json={"what": "history"})
+    assert calls == ["5d"]
+
+
+def test_history_includes_todays_quote(client, fake_yf, monkeypatch):
+    from app.services import yf_client
+
+    etf = _add_etf(client)
+
+    def fresh_quote(symbol):
+        return {"price": 13.05, "prev_close": 12.77, "market_time": "2026-07-13"}
+
+    monkeypatch.setattr(yf_client, "fetch_quote", fresh_quote)
+    client.post("/api/admin/refresh", json={"what": "quotes"})
+
+    hist = client.get(f"/api/etfs/{etf['id']}/history?range=1w").json()
+    assert hist[-1] == {"date": "2026-07-13", "close": 13.05}
+    # history table itself still ends 2026-07-10; the live point is appended
+    assert hist[-2]["date"] == "2026-07-10"
+
+    client.post(
+        f"/api/etfs/{etf['id']}/lots",
+        json={"shares": 100, "purchase_price": 10.0, "purchase_date": "2026-07-07"},
+    )
+    series = client.get("/api/portfolio/value?range=max").json()
+    assert series[-1]["date"] == "2026-07-13"
+    assert series[-1]["value"] == 1305.0  # 100 x live quote
+
+
+def test_summary_total_day_change(client, fake_yf):
+    etf = _add_etf(client)
+    client.post(
+        f"/api/etfs/{etf['id']}/lots",
+        json={"shares": 100, "purchase_price": 10.0, "purchase_date": "2026-07-07"},
+    )
+    total = client.get("/api/portfolio/summary").json()["total"]
+    # prev_close 12.70 -> price 12.77 on 100 shares
+    assert total["day_change"] == 7.0
+    assert abs(total["day_change_pct"] - 0.55) < 0.01
+
+
+def test_overrides_status_in_admin(client, fake_yf):
+    from app import config
+
+    status = client.get("/api/admin/status").json()
+    assert status["overrides"]["exists"] is False
+
+    config.OVERRIDES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    config.OVERRIDES_PATH.write_text('{"WEBN.DE": {"geo": {"United States": 60.0}}}')
+    status = client.get("/api/admin/status").json()
+    assert status["overrides"]["valid"] is True
+    assert status["overrides"]["tickers"] == ["WEBN.DE"]
+
+    config.OVERRIDES_PATH.write_text("{not json")
+    status = client.get("/api/admin/status").json()
+    assert status["overrides"]["valid"] is False
+
+
 def test_failed_fetch_keeps_cache(client, fake_yf, monkeypatch):
     from app.services import yf_client
 

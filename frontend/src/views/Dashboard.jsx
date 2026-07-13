@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, fmtEur, fmtPrice, fmtPct } from '../api.js';
 import { ChartCanvas, StatTile, Delta, RangeToggle } from '../components.jsx';
-import { makeLineChart, lineDataset, shortDateLabels } from '../charts.js';
+import { makeLineChart, lineDataset, dateLabels } from '../charts.js';
 
 export function Dashboard() {
   const [summary, setSummary] = useState(null);
@@ -33,6 +33,12 @@ export function Dashboard() {
           deltaPct={total.pnl_pct}
           asOf={latestAsOf}
         />
+        {total.day_change != null && (
+          <p style="margin:8px 0 0">
+            <span class="subtle">Today: </span>
+            <Delta value={total.day_change} pct={total.day_change_pct} />
+          </p>
+        )}
       </div>
 
       {series.length > 1 && (
@@ -48,7 +54,7 @@ export function Dashboard() {
               makeLineChart(
                 canvas,
                 tokens,
-                shortDateLabels(series.map((p) => p.date)),
+                dateLabels(series.map((p) => p.date)),
                 [
                   lineDataset(tokens, {
                     label: 'Value',

@@ -129,10 +129,61 @@ export function Settings({ theme, setTheme, authRequired, onLogout }) {
           </div>
         )}
         <p class="subtle">
-          Prices auto-update every couple of hours on trading days; holdings weekly. Geographic
-          data for UCITS ETFs usually comes from the overrides file on the NAS volume:
-          <code> data/overrides/holdings.json</code>.
+          Prices auto-update every couple of hours on trading days; holdings weekly.
         </p>
+      </div>
+
+      <div class="card">
+        <h2>Geographic data (overrides file)</h2>
+        <p class="subtle">
+          Yahoo doesn't publish country weights for European UCITS ETFs, so Fintrack reads them
+          from a file you edit on the NAS volume (the path below is inside the container —
+          on the NAS it's in the mounted data folder, e.g.{' '}
+          <code>/volume2/docker/fintrack/data/overrides/holdings.json</code>). Take the numbers
+          from the ETF's factsheet on the issuer's website (Amundi, SSGA, iShares, …) — every
+          factsheet has a country/region table. Weights are percentages. A starter file for
+          WEBN/SPYI is created on first start. After editing, press "Refresh holdings" above.
+        </p>
+        {status?.overrides && (
+          <table>
+            <tbody>
+              <tr>
+                <td>File</td>
+                <td style="text-align:right; word-break:break-all">
+                  <code>{status.overrides.path}</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Status</td>
+                <td style="text-align:right; word-break:break-word">
+                  {!status.overrides.exists ? (
+                    <span class="error">not found</span>
+                  ) : status.overrides.valid ? (
+                    <span class="ok">loaded</span>
+                  ) : (
+                    <span class="error">invalid JSON: {status.overrides.error}</span>
+                  )}
+                </td>
+              </tr>
+              {status.overrides.tickers.length > 0 && (
+                <tr>
+                  <td style="white-space:nowrap">Overrides for</td>
+                  <td style="text-align:right">{status.overrides.tickers.join(', ')}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+        <p class="subtle" style="margin-bottom:0">
+          Format — any of <code>geo</code>, <code>top_holdings</code>, <code>sectors</code> per
+          ticker; a section given here always wins over Yahoo data:
+        </p>
+        <pre style="overflow-x:auto; font-size:12px">{`{
+  "WEBN.DE": {
+    "geo": { "United States": 63.0, "Japan": 5.5, "Other": 31.5 },
+    "top_holdings": [ { "symbol": "AAPL", "name": "Apple", "weight": 4.4 } ]
+  }
+}`}</pre>
       </div>
 
       <div class="card">

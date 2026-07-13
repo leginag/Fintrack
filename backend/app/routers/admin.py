@@ -16,7 +16,11 @@ def refresh(body: RefreshIn, request: Request):
 
 @router.get("/admin/status")
 def status(request: Request):
-    return sched_service.job_status(getattr(request.app.state, "scheduler", None))
+    from ..services import fundsdata
+
+    out = sched_service.job_status(getattr(request.app.state, "scheduler", None))
+    out["overrides"] = fundsdata.overrides_status()
+    return out
 
 
 @router.get("/health")

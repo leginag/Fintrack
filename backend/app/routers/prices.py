@@ -6,7 +6,7 @@ from ..services import analytics, history, yf_client
 
 router = APIRouter()
 
-RANGES = {"1m", "6m", "1y", "max"}
+RANGES = {"1w", "1m", "6m", "1y", "max"}
 
 
 def _check_range(range_key: str) -> str:
@@ -56,7 +56,16 @@ def etf_history(etf_id: int, range: str = Query("1y")):
                 "SELECT date, close FROM price_history WHERE etf_id=? ORDER BY date",
                 (etf_id,),
             ).fetchall()
-    return db.rows_to_dicts(rows)
+        quote = conn.execute(
+            "SELECT price, market_time, fetched_at FROM quotes WHERE etf_id=?", (etf_id,)
+        ).fetchone()
+    out = db.rows_to_dicts(rows)
+    # Extend with the latest cached quote so "today" is always on the chart.
+    if quote:
+        quote_date = (quote["market_time"] or quote["fetched_at"] or "")[:10]
+        if quote_date and (not out or quote_date > out[-1]["date"]):
+            out.append({"date": quote_date, "close": quote["price"]})
+    return out
 
 
 @router.get("/compare")

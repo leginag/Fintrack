@@ -33,6 +33,28 @@ def load_overrides() -> dict:
     return {}
 
 
+def overrides_status() -> dict:
+    """State of the overrides file, surfaced in Settings so it is clear where
+    geographic data comes from and whether the file parses."""
+    status = {
+        "path": str(config.OVERRIDES_PATH),
+        "exists": config.OVERRIDES_PATH.exists(),
+        "valid": None,
+        "error": None,
+        "tickers": [],
+    }
+    if not status["exists"]:
+        return status
+    try:
+        data = json.loads(config.OVERRIDES_PATH.read_text())
+        status["valid"] = True
+        status["tickers"] = [k for k in data if not k.startswith("_")]
+    except (OSError, json.JSONDecodeError) as exc:
+        status["valid"] = False
+        status["error"] = str(exc)
+    return status
+
+
 def _store_holdings(etf_id: int, holdings: list[dict], source: str) -> None:
     now = db.now_iso()
     with db.get_db() as conn:
