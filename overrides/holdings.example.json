@@ -1,14 +1,36 @@
 {
   "_readme": [
-    "Copy this file to <data volume>/overrides/holdings.json and edit as needed.",
+    "Copy this file to <data volume>/overrides/holdings.json and edit as needed",
+    "(a copy is seeded there automatically on first container start).",
     "Per ticker, any of these sections can be provided: top_holdings, geo, sectors.",
     "A provided section always wins over data fetched from Yahoo Finance.",
     "Yahoo rarely publishes geographic weights for European UCITS ETFs, so the",
-    "geo section usually comes from here. Weights are percentages.",
-    "The starter values below are approximate figures from the Amundi and SSGA",
-    "factsheets (mid-2026) for the MSCI ACWI (IMI) / Solactive global indices.",
-    "Refresh takes effect on the next weekly holdings job or via Settings > Refresh."
+    "geo section usually comes from here. Weights are percentages; each geo",
+    "section should sum to ~100.",
+    "The starter values below reflect the MSCI ACWI (IMI) / Solactive global",
+    "index composition as of early 2026 - check the issuer factsheet (ssga.com",
+    "for SPYI, amundietf.com for WEBN) and adjust when they drift.",
+    "Changes take effect on the next weekly holdings job or via Settings > Refresh."
   ],
+  "SPYI.DE": {
+    "geo": {
+      "United States": 63.5,
+      "Japan": 5.4,
+      "United Kingdom": 3.3,
+      "Canada": 2.8,
+      "China": 2.6,
+      "Germany": 2.2,
+      "France": 2.1,
+      "India": 2.1,
+      "Taiwan": 2.1,
+      "Switzerland": 2.0,
+      "Australia": 1.7,
+      "South Korea": 1.2,
+      "Netherlands": 1.0,
+      "Sweden": 0.8,
+      "Other": 7.2
+    }
+  },
   "WEBN.DE": {
     "geo": {
       "United States": 63.0,
@@ -24,23 +46,6 @@
       "South Korea": 1.3,
       "Netherlands": 1.1,
       "Other": 10.2
-    }
-  },
-  "SPYI.DE": {
-    "geo": {
-      "United States": 61.5,
-      "Japan": 5.8,
-      "United Kingdom": 3.5,
-      "Canada": 2.9,
-      "China": 2.7,
-      "France": 2.4,
-      "Switzerland": 2.2,
-      "Germany": 2.1,
-      "India": 2.0,
-      "Taiwan": 1.9,
-      "Australia": 1.8,
-      "South Korea": 1.3,
-      "Other": 9.9
     }
   }
 }
