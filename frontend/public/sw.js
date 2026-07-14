@@ -1,6 +1,8 @@
 /* Fintrack service worker: cache-first for static assets, network-first for API
    GETs so the app opens offline with last-known data ("as of" badges show age). */
-const STATIC_CACHE = 'fintrack-static-v1';
+// Bump the static cache version whenever index.html changes — documents are
+// served cache-first, so an unchanged sw.js would pin the old shell forever.
+const STATIC_CACHE = 'fintrack-static-v2';
 const API_CACHE = 'fintrack-api-v1';
 
 self.addEventListener('install', (event) => {
