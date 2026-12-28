@@ -293,3 +293,22 @@ def test_failed_fetch_keeps_cache(client, fake_yf, monkeypatch):
     after = client.get("/api/etfs").json()[0]
     assert after["price"] == 12.77  # last-good cache intact
     assert after["fetched_at"] == before["fetched_at"]
+
+
+def test_webmanifest_served_with_manifest_mime(client, tmp_path):
+    """iOS won't honor display:standalone when the manifest comes back as
+    text/plain; app.main registers .webmanifest because slim images and
+    Python < 3.13 don't map it."""
+    from fastapi import FastAPI
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.testclient import TestClient
+
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    (static_dir / "manifest.webmanifest").write_text("{}")
+    static_app = FastAPI()
+    static_app.mount("/", StaticFiles(directory=static_dir), name="static")
+    with TestClient(static_app) as c:
+        resp = c.get("/manifest.webmanifest")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("application/manifest+json")

@@ -7,6 +7,13 @@
     <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon-192.png" />
+    <!-- iOS ignores the manifest's display mode in enough cases (stale saves,
+         manifest fetch hiccups) that these Apple tags are required to get a
+         home-screen app without browser chrome. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Fintrack" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <title>Fintrack</title>
   </head>
