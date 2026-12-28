@@ -1,7 +1,8 @@
-import { render } from 'preact';
+import { Fragment, render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import './theme.css';
 import { api, onUnauthorized } from './api.js';
+import { OwnerSwitch } from './components.jsx';
 import { Dashboard } from './views/Dashboard.jsx';
 import { EtfDetail } from './views/EtfDetail.jsx';
 import { Allocation } from './views/Allocation.jsx';
@@ -42,6 +43,17 @@ function App() {
   const [auth, setAuth] = useState(null); // null=checking, else {auth_required, logged_in}
   const [theme, setThemeState] = useState(localStorage.getItem('fintrack-theme') || 'auto');
 
+  const [owners, setOwners] = useState(null); // null=loading
+  const [ownerId, setOwnerId] = useState(Number(localStorage.getItem('fintrack-owner')) || null);
+
+  const setOwner = (o) => {
+    if (o) localStorage.setItem('fintrack-owner', o.id);
+    else localStorage.removeItem('fintrack-owner');
+    setOwnerId(o ? o.id : null);
+  };
+  const loadOwners = () =>
+    api.get('api/owners').then(setOwners).catch(() => setOwners((prev) => prev || []));
+
   const setTheme = (pref) => {
     localStorage.setItem('fintrack-theme', pref);
     setThemeState(pref);
@@ -62,6 +74,12 @@ function App() {
     return onUnauthorized(() => setAuth({ auth_required: true, logged_in: false }));
   }, []);
 
+  const loggedIn = auth?.logged_in;
+  // Reload on navigation too, so people added on another device show up.
+  useEffect(() => {
+    if (loggedIn) loadOwners();
+  }, [loggedIn, hash]);
+
   const logout = async () => {
     await api.post('api/auth/logout', {});
     setAuth({ auth_required: true, logged_in: false });
@@ -72,10 +90,14 @@ function App() {
     return <Login onSuccess={() => setAuth({ auth_required: true, logged_in: true })} />;
   }
 
+  // Wait for the list, so a remembered person never flashes the family totals.
+  if (owners === null) return null;
+  const owner = owners.find((o) => o.id === ownerId) || null;
+
   let view;
   const etfMatch = hash.match(/^#\/etf\/(\d+)/);
-  if (etfMatch) view = <EtfDetail id={etfMatch[1]} />;
-  else if (hash.startsWith('#/allocation')) view = <Allocation />;
+  if (etfMatch) view = <EtfDetail id={etfMatch[1]} owner={owner} owners={owners} />;
+  else if (hash.startsWith('#/allocation')) view = <Allocation owner={owner} />;
   else if (hash.startsWith('#/compare')) view = <Compare />;
   else if (hash.startsWith('#/settings'))
     view = (
@@ -84,9 +106,12 @@ function App() {
         setTheme={setTheme}
         authRequired={auth.auth_required}
         onLogout={logout}
+        owner={owner}
+        owners={owners}
+        onOwnersChange={loadOwners}
       />
     );
-  else view = <Dashboard />;
+  else view = <Dashboard owner={owner} owners={owners} setOwner={setOwner} />;
 
   return (
     <div class="shell">
@@ -96,8 +121,10 @@ function App() {
             Fintrack
           </a>
         </h1>
+        {owners.length > 0 && <OwnerSwitch owners={owners} value={owner} onChange={setOwner} />}
       </header>
-      {view}
+      {/* Remount per person: late responses can never fill another person's view. */}
+      <Fragment key={owner ? owner.id : 'all'}>{view}</Fragment>
       <nav class="nav">
         {NAV.map((n) => (
           <a

@@ -10,6 +10,12 @@ CREATE TABLE IF NOT EXISTS etfs (
     history_backfilled INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS owners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS lots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     etf_id INTEGER NOT NULL REFERENCES etfs(id),
@@ -17,7 +23,8 @@ CREATE TABLE IF NOT EXISTS lots (
     purchase_price REAL NOT NULL,
     purchase_date TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    owner_id INTEGER REFERENCES owners(id)  -- NULL = not assigned to a person yet
 );
 
 CREATE TABLE IF NOT EXISTS quotes (

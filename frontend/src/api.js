@@ -43,6 +43,12 @@ export const api = {
   del: (path) => request(path, { method: 'DELETE' }),
 };
 
+/** Limit a portfolio path to one person's lots; no owner means everyone. */
+export function forOwner(path, owner) {
+  if (!owner) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}owner=${owner.id}`;
+}
+
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const eurPrecise = new Intl.NumberFormat('de-DE', {
   style: 'currency',

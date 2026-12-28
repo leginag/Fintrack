@@ -65,6 +65,14 @@ when lots are added later. `portfolio_snapshots` is only a convenience cache.
 Value/history series get the latest cached quote appended as a live "today"
 point when it is fresher than the last daily close.
 
+**Owners:** people live in `owners`; ownership is per lot (`lots.owner_id`),
+never per ETF, because two people can hold the same fund and share its cached
+prices. `NULL` means unassigned: counted for everyone, for no single person, and
+surfaced in the UI rather than guessed. `/api/portfolio/*` (except `overlap`)
+takes `?owner=<id>`; load lots through `analytics._load_lots` so the filter is
+applied. This is a view filter, not access control. ETF removal is refused while
+it would hide another person's lots.
+
 **History backfill** is tracked per ETF (`etfs.history_backfilled`); the daily
 history job retries the full `period="max"` backfill until it succeeds and
 only then switches to incremental 5-day updates. Never assume history is
@@ -90,7 +98,8 @@ all three are required to stay reverse-proxy/sub-path safe. Views live in
 `views/`, shared pieces in `components.jsx`; all Chart.js setup and theme
 token reading is centralized in `charts.js`. Theme tokens are CSS custom
 properties in `theme.css` (light default, `[data-theme='dark']` overrides);
-charts re-render on the `themechange` window event.
+charts re-render on the `themechange` window event. The selected person is kept
+in `localStorage`, and views remount when it changes.
 
 **Tests** (`backend/tests/`): `conftest.py` provides `client` (TestClient on a
 temp DB, scheduler disabled) and `fake_yf` (monkeypatched yf_client with

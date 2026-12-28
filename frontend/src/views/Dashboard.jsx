@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, fmtEur, fmtPrice, fmtPct } from '../api.js';
+import { api, forOwner, fmtEur, fmtPrice, fmtPct } from '../api.js';
 import { ChartCanvas, StatTile, Delta, RangeToggle } from '../components.jsx';
 import { makeLineChart, lineDataset, dateLabels } from '../charts.js';
 
-export function Dashboard() {
+export function Dashboard({ owner, owners, setOwner }) {
   const [summary, setSummary] = useState(null);
   const [series, setSeries] = useState([]);
   const [range, setRange] = useState('1y');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('api/portfolio/summary').then(setSummary).catch((e) => setError(e.message));
+    api.get(forOwner('api/portfolio/summary', owner)).then(setSummary).catch((e) => setError(e.message));
   }, []);
   useEffect(() => {
-    api.get(`api/portfolio/value?range=${range}`).then(setSeries).catch(() => setSeries([]));
+    api.get(forOwner(`api/portfolio/value?range=${range}`, owner)).then(setSeries).catch(() => setSeries([]));
   }, [range]);
 
   if (error) return <div class="card error">{error}</div>;
@@ -21,13 +21,15 @@ export function Dashboard() {
 
   const total = summary.total;
   const hasEtfs = summary.etfs.length > 0;
+  const held = owner ? summary.etfs.filter((e) => e.lots.length > 0) : summary.etfs;
+  const notHeld = owner ? summary.etfs.filter((e) => e.lots.length === 0) : [];
   const latestAsOf = summary.etfs.map((e) => e.as_of).filter(Boolean).sort().at(-1);
 
   return (
     <div>
       <div class="card">
         <StatTile
-          label="Family portfolio"
+          label={owner ? `${owner.name}'s portfolio` : 'Family portfolio'}
           value={total.value}
           delta={total.pnl}
           deltaPct={total.pnl_pct}
@@ -40,6 +42,23 @@ export function Dashboard() {
           </p>
         )}
       </div>
+
+      {owners.length > 0 && summary.unassigned.length > 0 && (
+        <div class="card">
+          <h2>Purchases without an owner</h2>
+          <p style="margin:0">
+            These count towards Everyone but not towards any person. Open them to choose an owner:{' '}
+            {summary.unassigned.map((u, i) => (
+              <span key={u.etf_id}>
+                {i > 0 && ', '}
+                <a href={`#/etf/${u.etf_id}`} onClick={() => setOwner(null)}>
+                  {u.ticker} ({u.lots})
+                </a>
+              </span>
+            ))}
+          </p>
+        </div>
+      )}
 
       {series.length > 1 && (
         <div class="card">
@@ -83,7 +102,10 @@ export function Dashboard() {
             No ETFs tracked yet — add your first one in <a href="#/settings">Settings</a>.
           </div>
         )}
-        {hasEtfs && (
+        {hasEtfs && held.length === 0 && (
+          <div class="empty">No purchases recorded for {owner.name} yet.</div>
+        )}
+        {held.length > 0 && (
           <div style="overflow-x:auto">
             <table>
               <thead>
@@ -96,7 +118,7 @@ export function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {summary.etfs.map((e) => (
+                {held.map((e) => (
                   <tr
                     key={e.id}
                     class="clickable"
@@ -119,6 +141,17 @@ export function Dashboard() {
               </tbody>
             </table>
           </div>
+        )}
+        {notHeld.length > 0 && (
+          <p class="subtle" style="margin-bottom:0">
+            Tracked, but not held by {owner.name} (open one to add a purchase):{' '}
+            {notHeld.map((e, i) => (
+              <span key={e.id}>
+                {i > 0 && ', '}
+                <a href={`#/etf/${e.id}`}>{e.ticker}</a>
+              </span>
+            ))}
+          </p>
         )}
       </div>
     </div>

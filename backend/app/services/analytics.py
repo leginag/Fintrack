@@ -14,8 +14,27 @@ def range_cutoff(range_key: str) -> str | None:
     return (date.today() - timedelta(days=days)).isoformat()
 
 
-def portfolio_summary() -> dict:
-    """Cost, value and P&L per lot, per ETF and total, from last-good quotes."""
+def _load_lots(conn, owner_id: int | None) -> list[dict]:
+    """Lots of tracked ETFs; all of them, or one person's when owner_id is given."""
+    return db.rows_to_dicts(
+        conn.execute(
+            """SELECT l.*, o.name AS owner_name
+               FROM lots l JOIN etfs e ON e.id = l.etf_id
+               LEFT JOIN owners o ON o.id = l.owner_id
+               WHERE e.active=1 AND (? IS NULL OR l.owner_id = ?)
+               ORDER BY l.purchase_date, l.id""",
+            (owner_id, owner_id),
+        )
+    )
+
+
+def portfolio_summary(owner_id: int | None = None) -> dict:
+    """Cost, value and P&L per lot, per ETF and total, from last-good quotes.
+
+    With owner_id, only that person's lots count. ETFs they do not hold are
+    still listed (with zero shares). `unassigned` always covers the household,
+    so a per-person view can say what it is leaving out.
+    """
     with db.get_db() as conn:
         etfs = db.rows_to_dicts(
             conn.execute(
@@ -25,8 +44,14 @@ def portfolio_summary() -> dict:
                    WHERE e.active=1 ORDER BY e.ticker"""
             )
         )
-        lots = db.rows_to_dicts(
-            conn.execute("SELECT * FROM lots ORDER BY purchase_date, id")
+        lots = _load_lots(conn, owner_id)
+        unassigned = db.rows_to_dicts(
+            conn.execute(
+                """SELECT e.id AS etf_id, e.ticker, COUNT(*) AS lots
+                   FROM lots l JOIN etfs e ON e.id = l.etf_id
+                   WHERE e.active=1 AND l.owner_id IS NULL
+                   GROUP BY e.id ORDER BY e.ticker"""
+            )
         )
     lots_by_etf: dict[int, list[dict]] = {}
     for lot in lots:
@@ -51,6 +76,8 @@ def portfolio_summary() -> dict:
                     "purchase_price": lot["purchase_price"],
                     "purchase_date": lot["purchase_date"],
                     "note": lot["note"],
+                    "owner_id": lot["owner_id"],
+                    "owner_name": lot["owner_name"],
                     "cost": round(lot_cost, 2),
                     "value": round(lot_value, 2) if lot_value is not None else None,
                     "pnl": round(lot_value - lot_cost, 2) if lot_value is not None else None,
@@ -92,6 +119,7 @@ def portfolio_summary() -> dict:
         )
     return {
         "etfs": out_etfs,
+        "unassigned": unassigned,
         "total": {
             "cost": round(total_cost, 2),
             "value": round(total_value, 2) if any_price else None,
@@ -116,7 +144,7 @@ def _held_shares_and_cost(lots: list[dict], on_date: str) -> tuple[float, float]
     return shares, cost
 
 
-def portfolio_value_series(range_key: str = "max") -> list[dict]:
+def portfolio_value_series(range_key: str = "max", owner_id: int | None = None) -> list[dict]:
     """Reconstruct daily portfolio value and cost basis from price history.
 
     Value on day D = sum over ETFs of (shares purchased on or before D) x
@@ -126,7 +154,7 @@ def portfolio_value_series(range_key: str = "max") -> list[dict]:
         etf_ids = [
             r["id"] for r in conn.execute("SELECT id FROM etfs WHERE active=1")
         ]
-        lots = db.rows_to_dicts(conn.execute("SELECT * FROM lots"))
+        lots = _load_lots(conn, owner_id)
         if not lots:
             return []
         first_purchase = min(lot["purchase_date"] for lot in lots)
@@ -165,11 +193,11 @@ def portfolio_value_series(range_key: str = "max") -> list[dict]:
             cost += lot_cost
         series.append({"date": d, "value": round(value, 2), "cost": round(cost, 2)})
 
-    _append_live_point(series)
+    _append_live_point(series, owner_id)
     return series
 
 
-def _append_live_point(series: list[dict]) -> None:
+def _append_live_point(series: list[dict], owner_id: int | None) -> None:
     """Extend the series with the current cached quotes when they are fresher
     than the last daily close, so "today" is always on the chart."""
     if not series:
@@ -186,15 +214,15 @@ def _append_live_point(series: list[dict]) -> None:
     quote_date = max((q["market_time"] or q["fetched_at"] or "")[:10] for q in quotes)
     if not quote_date or quote_date <= series[-1]["date"]:
         return
-    total = portfolio_summary()["total"]
+    total = portfolio_summary(owner_id)["total"]
     if total["value"] is None:
         return
     series.append({"date": quote_date, "value": total["value"], "cost": total["cost"]})
 
 
-def allocation() -> list[dict]:
+def allocation(owner_id: int | None = None) -> list[dict]:
     """Current portfolio weight per ETF (donut data)."""
-    summary = portfolio_summary()
+    summary = portfolio_summary(owner_id)
     total = sum(e["value"] or 0 for e in summary["etfs"])
     out = []
     for e in summary["etfs"]:
@@ -211,9 +239,9 @@ def allocation() -> list[dict]:
     return out
 
 
-def combined_geo() -> list[dict]:
+def combined_geo(owner_id: int | None = None) -> list[dict]:
     """Whole-portfolio geographic exposure: sum of etf_weight x region_weight."""
-    alloc = {a["ticker"]: a["weight"] for a in allocation()}
+    alloc = {a["ticker"]: a["weight"] for a in allocation(owner_id)}
     with db.get_db() as conn:
         rows = db.rows_to_dicts(
             conn.execute(
