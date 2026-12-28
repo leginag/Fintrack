@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, fmtEur, fmtPrice, fmtDate } from '../api.js';
+import { api, forOwner, fmtEur, fmtPrice, fmtDate } from '../api.js';
 import { ChartCanvas, Delta, RangeToggle, WeightBars, AsOfBadge, StatTile } from '../components.jsx';
 import { makeLineChart, lineDataset, dateLabels } from '../charts.js';
 
-const EMPTY_LOT = { shares: '', purchase_price: '', purchase_date: '', note: '' };
+const EMPTY_LOT = { shares: '', purchase_price: '', purchase_date: '', note: '', owner_id: '' };
 
-export function EtfDetail({ id }) {
+export function EtfDetail({ id, owner, owners }) {
   const [summary, setSummary] = useState(null);
   const [history, setHistory] = useState([]);
   const [holdings, setHoldings] = useState(null);
@@ -15,7 +15,7 @@ export function EtfDetail({ id }) {
   const [importMsg, setImportMsg] = useState(null); // {ok, text}
 
   const load = () => {
-    api.get('api/portfolio/summary').then(setSummary).catch((e) => setError(e.message));
+    api.get(forOwner('api/portfolio/summary', owner)).then(setSummary).catch((e) => setError(e.message));
   };
   const loadHistory = () => {
     api.get(`api/etfs/${id}/history?range=${range}`).then(setHistory).catch(() => setHistory([]));
@@ -49,6 +49,8 @@ export function EtfDetail({ id }) {
   const etf = summary.etfs.find((e) => e.id === Number(id));
   if (!etf) return <div class="card empty">ETF not found.</div>;
 
+  const showOwner = !owner && owners.length > 0;
+
   const saveLot = async (e) => {
     e.preventDefault();
     const body = {
@@ -57,10 +59,26 @@ export function EtfDetail({ id }) {
       purchase_date: editing.purchase_date,
       note: editing.note || '',
     };
+    if (owners.length > 0) body.owner_id = Number(editing.owner_id);
     try {
       if (editing.id) await api.put(`api/lots/${editing.id}`, body);
       else await api.post(`api/etfs/${id}/lots`, body);
       setEditing(null);
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const assignLot = async (lot, ownerId) => {
+    try {
+      await api.put(`api/lots/${lot.id}`, {
+        shares: lot.shares,
+        purchase_price: lot.purchase_price,
+        purchase_date: lot.purchase_date,
+        note: lot.note,
+        owner_id: Number(ownerId),
+      });
       load();
     } catch (err) {
       setError(err.message);
@@ -87,7 +105,7 @@ export function EtfDetail({ id }) {
         <StatTile label="Current price" value={etf.price} asOf={etf.as_of} />
         {etf.value != null && (
           <p>
-            Position: <strong>{etf.shares}</strong> shares · value <strong>{fmtEur(etf.value)}</strong> ·
+            {owner ? `${owner.name}'s position` : 'Position'}: <strong>{etf.shares}</strong> shares · value <strong>{fmtEur(etf.value)}</strong> ·
             P&L <Delta value={etf.pnl} pct={etf.pnl_pct} />
           </p>
         )}
@@ -142,13 +160,13 @@ export function EtfDetail({ id }) {
 
       <div class="card">
         <div class="row-head">
-          <h2>Purchase lots</h2>
-          <button class="primary" onClick={() => setEditing({ ...EMPTY_LOT })}>
+          <h2>{owner && `${owner.name}: `}Purchase lots</h2>
+          <button class="primary" onClick={() => setEditing({ ...EMPTY_LOT, owner_id: owner?.id ?? '' })}>
             Add lot
           </button>
         </div>
         {etf.lots.length === 0 && !editing && (
-          <div class="empty">No lots yet — add your first purchase.</div>
+          <div class="empty">{owner ? `No lots for ${owner.name} yet.` : 'No lots yet — add your first purchase.'}</div>
         )}
         {etf.lots.length > 0 && (
           <div style="overflow-x:auto">
@@ -156,6 +174,7 @@ export function EtfDetail({ id }) {
               <thead>
                 <tr>
                   <th>Date</th>
+                  {showOwner && <th>Owner</th>}
                   <th class="num">Shares</th>
                   <th class="num">Buy price</th>
                   <th class="num">Cost</th>
@@ -171,6 +190,26 @@ export function EtfDetail({ id }) {
                       {fmtDate(lot.purchase_date)}
                       {lot.note && <div class="subtle">{lot.note}</div>}
                     </td>
+                    {showOwner && (
+                      <td>
+                        {lot.owner_name || (
+                          <select
+                            aria-label="Assign owner"
+                            value=""
+                            onChange={(e) => assignLot(lot, e.target.value)}
+                          >
+                            <option value="" disabled>
+                              Assign…
+                            </option>
+                            {owners.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
+                    )}
                     <td class="num">{lot.shares}</td>
                     <td class="num">{fmtPrice(lot.purchase_price)}</td>
                     <td class="num">{fmtEur(lot.cost)}</td>
@@ -187,6 +226,7 @@ export function EtfDetail({ id }) {
                             purchase_price: lot.purchase_price,
                             purchase_date: lot.purchase_date,
                             note: lot.note,
+                            owner_id: lot.owner_id ?? '',
                           })
                         }
                       >
@@ -204,6 +244,25 @@ export function EtfDetail({ id }) {
         )}
         {editing && (
           <form class="form-row" style="margin-top:12px" onSubmit={saveLot}>
+            {owners.length > 0 && (
+              <label class="field">
+                Owner
+                <select
+                  required
+                  value={editing.owner_id}
+                  onChange={(e) => setEditing({ ...editing, owner_id: e.target.value })}
+                >
+                  <option value="" disabled>
+                    Choose…
+                  </option>
+                  {owners.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label class="field">
               Shares
               <input

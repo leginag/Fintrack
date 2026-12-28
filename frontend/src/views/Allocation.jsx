@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, fmtEur } from '../api.js';
+import { api, forOwner, fmtEur } from '../api.js';
 import { ChartCanvas, WeightBars } from '../components.jsx';
 import { makeDonut } from '../charts.js';
 
-export function Allocation() {
+export function Allocation({ owner }) {
   const [alloc, setAlloc] = useState(null);
   const [geo, setGeo] = useState([]);
   const [etfs, setEtfs] = useState([]);
@@ -12,8 +12,8 @@ export function Allocation() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('api/portfolio/allocation').then(setAlloc).catch((e) => setError(e.message));
-    api.get('api/portfolio/geo').then(setGeo).catch(() => setGeo([]));
+    api.get(forOwner('api/portfolio/allocation', owner)).then(setAlloc).catch((e) => setError(e.message));
+    api.get(forOwner('api/portfolio/geo', owner)).then(setGeo).catch(() => setGeo([]));
     api.get('api/etfs').then((rows) => {
       setEtfs(rows);
       if (rows.length >= 2) setPair({ a: String(rows[0].id), b: String(rows[1].id) });
@@ -34,7 +34,13 @@ export function Allocation() {
   if (error) return <div class="card error">{error}</div>;
   if (!alloc) return <div class="card empty">Loading…</div>;
   if (!alloc.length)
-    return <div class="card empty">Add ETFs and lots first to see allocation.</div>;
+    return (
+      <div class="card empty">
+        {owner
+          ? `No purchases recorded for ${owner.name} yet.`
+          : 'Add ETFs and lots first to see allocation.'}
+      </div>
+    );
 
   const tickerOf = (id) => etfs.find((e) => e.id === Number(id))?.ticker || '';
 
@@ -42,7 +48,7 @@ export function Allocation() {
     <div>
       <div class="grid-2 grid-outer">
         <div class="card">
-          <h2>Allocation by ETF</h2>
+          <h2>{owner && `${owner.name}: `}Allocation by ETF</h2>
           <ChartCanvas
             deps={[alloc]}
             tall
@@ -57,7 +63,7 @@ export function Allocation() {
           />
         </div>
         <div class="card">
-          <h2>Combined geographic exposure</h2>
+          <h2>{owner && `${owner.name}: `}Combined geographic exposure</h2>
           {geo.length ? (
             <WeightBars items={geo.map((g) => ({ label: g.region, weight: g.weight }))} />
           ) : (

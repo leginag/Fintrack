@@ -8,8 +8,9 @@ on a Synology NAS; installable on phones as an app (PWA).
 
 - Track any ETFs by Yahoo Finance ticker (e.g. `WEBN.DE`, `SPYI.DE`) — added
   and removed in the app.
-- Enter purchase lots (shares, buy price, date) in the app; everyone sees the
-  same shared family portfolio.
+- Enter purchase lots (shares, buy price, date) in the app.
+- Keep each person's investments apart: every lot has an owner, and a switch at
+  the top shows one person's portfolio or everyone's combined.
 - Current price, estimated P&L per lot / per ETF / total, day change.
 - Historical price charts (1M / 6M / 1Y / max) and a portfolio value-over-time
   chart with the invested amount overlaid.
@@ -57,7 +58,13 @@ Prerequisites: Container Manager (DSM 7.2+) or Docker package installed.
    `SPYI.DE`), then open an ETF and add your purchase lots. Prices, full price
    history and holdings are fetched immediately when an ETF is added.
 
-6. **On the phones** — open the URL in the browser and "Add to Home Screen"
+6. **Separate people (optional)**: under *Settings → People* add a name for
+   each person (and e.g. "Joint" for shared investments). New lots then need an
+   owner. Lots entered earlier are listed on the home page until you assign
+   them. This keeps holdings apart but not private: everyone who can open the
+   app can see and edit all lots.
+
+7. **On the phones** — open the URL in the browser and "Add to Home Screen"
    to install it as an app.
 
 **Updating:** Container Manager → Project → *Action* → *Pull* then rebuild.

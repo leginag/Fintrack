@@ -77,6 +77,27 @@ export function RangeToggle({ value, onChange, ranges = ['1w', '1m', '6m', '1y',
   );
 }
 
+/** Whose lots the app is showing. value: owner object, or null for everyone. */
+export function OwnerSwitch({ owners, value, onChange }) {
+  return (
+    <span class="range-toggle owner-switch" role="group" aria-label="Whose investments">
+      {[null, ...owners].map((o) => {
+        const active = (o?.id ?? null) === (value?.id ?? null);
+        return (
+          <button
+            key={o?.id ?? 'all'}
+            class={active ? 'active' : ''}
+            aria-pressed={active}
+            onClick={() => onChange(o)}
+          >
+            {o ? o.name : 'Everyone'}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Plain-HTML horizontal bars for holdings / geo weights (magnitude, one hue). */
 export function WeightBars({ items, max }) {
   if (!items?.length) return null;
