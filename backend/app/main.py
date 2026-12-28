@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db
 from .auth import AuthMiddleware
-from .routers import admin, holdings, portfolio, prices
+from .routers import admin, holdings, owners, portfolio, prices
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -41,6 +41,7 @@ app = FastAPI(title="Fintrack", lifespan=lifespan)
 app.add_middleware(AuthMiddleware)
 
 app.include_router(portfolio.router, prefix="/api")
+app.include_router(owners.router, prefix="/api")
 app.include_router(prices.router, prefix="/api")
 app.include_router(holdings.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")

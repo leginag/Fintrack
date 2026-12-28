@@ -27,6 +27,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE etfs ADD COLUMN history_backfilled INTEGER NOT NULL DEFAULT 0"
         )
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(lots)")}
+    if "owner_id" not in cols:
+        # Existing lots stay NULL (unassigned); the UI asks who they belong to.
+        conn.execute("ALTER TABLE lots ADD COLUMN owner_id INTEGER REFERENCES owners(id)")
 
 
 def connect() -> sqlite3.Connection:

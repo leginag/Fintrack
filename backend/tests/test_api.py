@@ -233,7 +233,7 @@ def test_history_includes_todays_quote(client, fake_yf, monkeypatch):
     monkeypatch.setattr(yf_client, "fetch_quote", fresh_quote)
     client.post("/api/admin/refresh", json={"what": "quotes"})
 
-    hist = client.get(f"/api/etfs/{etf['id']}/history?range=1w").json()
+    hist = client.get(f"/api/etfs/{etf['id']}/history?range=max").json()
     assert hist[-1] == {"date": "2026-07-13", "close": 13.05}
     # history table itself still ends 2026-07-10; the live point is appended
     assert hist[-2]["date"] == "2026-07-10"

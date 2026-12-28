@@ -1,7 +1,114 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, fmtDateTime } from '../api.js';
+import { api, forOwner, fmtDateTime } from '../api.js';
 
-export function Settings({ theme, setTheme, authRequired, onLogout }) {
+function People({ owners, onChange }) {
+  const [name, setName] = useState('');
+  const [editing, setEditing] = useState(null); // null | {id, name}
+  const [error, setError] = useState('');
+
+  const run = async (action) => {
+    setError('');
+    try {
+      await action();
+      await onChange();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    }
+  };
+  const add = async (e) => {
+    e.preventDefault();
+    if (await run(() => api.post('api/owners', { name }))) setName('');
+  };
+  const rename = async (e) => {
+    e.preventDefault();
+    if (await run(() => api.put(`api/owners/${editing.id}`, { name: editing.name })))
+      setEditing(null);
+  };
+  const remove = (o) => {
+    if (confirm(`Remove ${o.name}?`)) run(() => api.del(`api/owners/${o.id}`));
+  };
+
+  return (
+    <div class="card">
+      <h2>People</h2>
+      <form class="form-row" onSubmit={add}>
+        <label class="field">
+          Name
+          <input
+            type="text"
+            required
+            maxLength={40}
+            value={name}
+            onInput={(e) => setName(e.target.value)}
+          />
+        </label>
+        <button type="submit" class="primary">
+          Add person
+        </button>
+      </form>
+      {error && <p class="error">{error}</p>}
+      <p class="subtle">
+        Each purchase belongs to one person. Switch between people at the top of the page. For
+        shared investments, add a person called "Joint". Everyone who can open Fintrack sees
+        all purchases.
+      </p>
+      {owners.length > 0 && (
+        <table>
+          <tbody>
+            {owners.map((o) => (
+              <tr key={o.id}>
+                {editing?.id === o.id ? (
+                  <td colSpan={2}>
+                    <form class="form-row" onSubmit={rename}>
+                      <input
+                        type="text"
+                        aria-label="New name"
+                        required
+                        maxLength={40}
+                        value={editing.name}
+                        onInput={(e) => setEditing({ ...editing, name: e.target.value })}
+                      />
+                      <button type="submit" class="primary">
+                        Save
+                      </button>
+                      <button type="button" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </form>
+                  </td>
+                ) : (
+                  <>
+                    <td>
+                      <strong>{o.name}</strong>
+                    </td>
+                    <td class="num">
+                      <button onClick={() => setEditing({ id: o.id, name: o.name })}>Rename</button>{' '}
+                      <button class="danger-ghost" onClick={() => remove(o)}>
+                        Remove
+                      </button>
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+export function Settings({
+  theme,
+  setTheme,
+  authRequired,
+  onLogout,
+  owner,
+  owners,
+  onOwnersChange,
+}) {
   const [etfs, setEtfs] = useState([]);
   const [ticker, setTicker] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,8 +141,13 @@ export function Settings({ theme, setTheme, authRequired, onLogout }) {
 
   const removeEtf = async (etf) => {
     if (!confirm(`Stop tracking ${etf.ticker}? Its lots and history are kept.`)) return;
-    await api.del(`api/etfs/${etf.id}`);
-    load();
+    setMsg(null);
+    try {
+      await api.del(forOwner(`api/etfs/${etf.id}`, owner));
+      load();
+    } catch (err) {
+      setMsg({ ok: false, text: `${etf.ticker} was not removed. ${err.message}` });
+    }
   };
 
   const refresh = async (what) => {
@@ -90,6 +202,8 @@ export function Settings({ theme, setTheme, authRequired, onLogout }) {
           </table>
         )}
       </div>
+
+      <People owners={owners} onChange={onOwnersChange} />
 
       <div class="card">
         <h2>Data refresh</h2>

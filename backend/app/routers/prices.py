@@ -1,9 +1,10 @@
 """Quotes, history, portfolio value, allocation, geo, overlap, compare."""
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .. import db
 from ..services import analytics, history, history_import, yf_client
+from .owners import owner_filter
 
 router = APIRouter()
 
@@ -17,23 +18,23 @@ def _check_range(range_key: str) -> str:
 
 
 @router.get("/portfolio/summary")
-def portfolio_summary():
-    return analytics.portfolio_summary()
+def portfolio_summary(owner: int | None = Depends(owner_filter)):
+    return analytics.portfolio_summary(owner)
 
 
 @router.get("/portfolio/value")
-def portfolio_value(range: str = Query("max")):
-    return analytics.portfolio_value_series(_check_range(range))
+def portfolio_value(range: str = Query("max"), owner: int | None = Depends(owner_filter)):
+    return analytics.portfolio_value_series(_check_range(range), owner)
 
 
 @router.get("/portfolio/allocation")
-def portfolio_allocation():
-    return analytics.allocation()
+def portfolio_allocation(owner: int | None = Depends(owner_filter)):
+    return analytics.allocation(owner)
 
 
 @router.get("/portfolio/geo")
-def portfolio_geo():
-    return analytics.combined_geo()
+def portfolio_geo(owner: int | None = Depends(owner_filter)):
+    return analytics.combined_geo(owner)
 
 
 @router.get("/portfolio/overlap")
